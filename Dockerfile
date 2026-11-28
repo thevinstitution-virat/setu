@@ -21,7 +21,18 @@ RUN npx prisma generate && npm run build
 
 FROM node:22-bookworm-slim AS run
 WORKDIR /app
-RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates postgresql-client && rm -rf /var/lib/apt/lists/* \
+# Debian bookworm's postgresql-client is 15, and pg_dump 15 refuses to dump a
+# 16 server ("aborting because of server version mismatch"), which silently
+# broke every nightly backup. Take the client from the PostgreSQL project's own
+# repository instead: 17 dumps 16 and 17 servers alike.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends openssl ca-certificates curl \
+  && install -d /usr/share/postgresql-common/pgdg \
+  && curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+  && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt bookworm-pgdg main" > /etc/apt/sources.list.d/pgdg.list \
+  && apt-get update && apt-get install -y --no-install-recommends postgresql-client-17 \
+  && apt-get purge -y --auto-remove curl \
+  && rm -rf /var/lib/apt/lists/* \
   && groupadd --system setu && useradd --system --gid setu --home /app setu
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 STORAGE_DIR=/data/storage
 # The worker runs TypeScript with tsx, and migrations need the Prisma CLI, so the full node_modules ships.
