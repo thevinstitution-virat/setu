@@ -17,6 +17,9 @@ ARG NEXT_PUBLIC_SENTRY_DSN=""
 ENV NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_WHATSAPP_NUMBER=$NEXT_PUBLIC_WHATSAPP_NUMBER NEXT_PUBLIC_SENTRY_DSN=$NEXT_PUBLIC_SENTRY_DSN
 # Prisma's config wants DATABASE_URL even to generate; nothing connects during the build.
 ARG DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build
+# Node's default heap is not enough for this build any more; without a limit of
+# its own it OOMs on smaller machines depending on how much memory is free.
+ENV NODE_OPTIONS=--max-old-space-size=6144
 RUN npx prisma generate && npm run build
 
 FROM node:22-bookworm-slim AS run

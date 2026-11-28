@@ -61,4 +61,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+        # The build needs more than Node's default heap: it OOMs at random on a
+        # 16 GB runner otherwise, which looks like a flaky failure.
       - run: npm run build
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
