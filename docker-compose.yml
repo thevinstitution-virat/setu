@@ -72,6 +72,8 @@ services:
       PUBLIC_SCHEME: ${PUBLIC_SCHEME:-https}
       PLATFORM_SAC: ${PLATFORM_SAC:-}
       ANDROID_APP_ID_PREFIX: ${ANDROID_APP_ID_PREFIX:-}
+      # How many proxies sit in front (1: Coolify Traefik; 2: a CDN in front of it).
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
     volumes:
       - setu-files:/data/storage
     restart: unless-stopped
