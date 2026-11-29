@@ -14,7 +14,8 @@ import { pushEndpointAllowed } from "@/lib/security";
  *
  *   Push      VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (mailto: or https:)
  *   WhatsApp  WHATSAPP_PROVIDER=meta, WHATSAPP_TOKEN, WHATSAPP_PHONE_ID [, WHATSAPP_API_VERSION]
- *   SMS       SMS_PROVIDER (none built yet: the owner adds one later)
+ *   SMS       SMS_PROVIDER=msg91 sends sign-in codes only (lib/sms.ts); other texts stay LOGGED
+ *             until a DLT template per message type is set up.
  */
 
 export const MAX_ATTEMPTS = 3;
@@ -31,7 +32,7 @@ export function channelStatus() {
   return {
     push: pushConfigured() ? "ready" : "not set up",
     whatsapp: process.env.WHATSAPP_PROVIDER === "meta" && process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_ID ? "ready" : "not set up",
-    sms: process.env.SMS_PROVIDER ? `provider ${process.env.SMS_PROVIDER} not built yet` : "not set up",
+    sms: process.env.SMS_PROVIDER === "msg91" ? "sign-in codes only" : process.env.SMS_PROVIDER ? `provider ${process.env.SMS_PROVIDER} not built yet` : "not set up",
   } as const;
 }
 

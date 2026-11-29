@@ -10,6 +10,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { prisma } from "@/lib/prisma";
 import { platformSecretProblem, secretProblem } from "@/lib/security";
+import { msg91Missing } from "@/lib/sms";
 import { LEGAL_DRAFT } from "@/lib/legal";
 
 export type CheckStatus = "ok" | "warn" | "fail";
@@ -35,7 +36,20 @@ export function envChecks(env: Env): Check[] {
   add("public_scheme", "Links use https", env.PUBLIC_SCHEME === "http" ? "warn" : "ok", env.PUBLIC_SCHEME === "http" ? "PUBLIC_SCHEME=http: links in messages won't be https" : "https");
 
   add("otp_dev", "Sign-in codes kept private", on(env.OTP_DEV_MODE) ? "fail" : "ok", on(env.OTP_DEV_MODE) ? "OTP_DEV_MODE is on: sign-in codes are shown on screen to anyone. Only for a demo server" : "Off");
-  add("sms", "SMS for sign-in codes", set(env.SMS_PROVIDER) ? "warn" : "fail", set(env.SMS_PROVIDER) ? `SMS_PROVIDER=${env.SMS_PROVIDER}, but no SMS provider is built into the app yet` : "No SMS provider: shops can't get sign-in codes (owner decision §12.2)");
+  const sms = env.SMS_PROVIDER?.trim() ?? "";
+  const smsMissing = sms === "msg91" ? msg91Missing(env) : [];
+  add(
+    "sms",
+    "SMS for sign-in codes",
+    !sms ? "fail" : sms !== "msg91" ? "warn" : smsMissing.length ? "fail" : "ok",
+    !sms
+      ? "No SMS provider: shops can't get sign-in codes (owner decision §12.2)"
+      : sms !== "msg91"
+        ? `SMS_PROVIDER=${sms}, but only msg91 is built into the app`
+        : smsMissing.length
+          ? `MSG91 without ${smsMissing.join(", ")}`
+          : "MSG91",
+  );
 
   const driver = env.STORAGE_DRIVER || "local";
   if (driver === "s3") {

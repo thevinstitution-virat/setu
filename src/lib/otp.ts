@@ -1,6 +1,8 @@
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import type { TenantDb } from "@/lib/db";
 import { appSecret } from "@/lib/app-secret";
+import { reportServerError } from "@/lib/error-report-server";
+import { sendMsg91Otp } from "@/lib/sms";
 
 /**
  * Phone OTP, stored hashed in OtpChallenge (per tenant, row-level secured).
@@ -31,16 +33,22 @@ export class OtpError extends Error {
   }
 }
 
-/** Provider hook. Wire the chosen SMS / WhatsApp provider here. */
+/** Sends the code by SMS through SMS_PROVIDER (msg91 is the one built in; see lib/sms.ts). */
 export async function sendOtpSms(phone: string, code: string, tenantName: string): Promise<void> {
-  if (!process.env.SMS_PROVIDER) {
+  const provider = process.env.SMS_PROVIDER?.trim();
+  if (!provider) {
     if (otpDevMode()) return;
     throw new OtpError("SMS is not configured yet. Please contact support.", 503);
   }
-  void phone;
-  void code;
-  void tenantName;
-  throw new OtpError(`SMS provider "${process.env.SMS_PROVIDER}" is not implemented yet`, 503);
+  if (provider !== "msg91") throw new OtpError(`SMS provider "${provider}" is not implemented yet`, 503);
+  try {
+    await sendMsg91Otp(phone, code, tenantName);
+  } catch (e) {
+    // The person only needs "try again"; the reason (balance, template, DLT) goes to GlitchTip and Telegram.
+    await reportServerError(e, { source: "request", route: "otp.sms" }).catch(() => {});
+    if (otpDevMode()) return; // demo server: the code is on screen anyway
+    throw new OtpError("We couldn't send the SMS just now. Please try again in a minute.", 502);
+  }
 }
 
 export async function issueOtp(

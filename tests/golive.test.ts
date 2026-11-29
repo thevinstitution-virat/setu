@@ -122,6 +122,12 @@ describe("go-live readiness", () => {
     expect(s.storage).toBe("ok");
   });
 
+  it("counts MSG91 as an SMS provider only with its key and template", () => {
+    expect(status({ ...good, SMS_PROVIDER: "msg91", MSG91_AUTH_KEY: "k", MSG91_OTP_TEMPLATE_ID: "t" }).sms).toBe("ok");
+    expect(status({ ...good, SMS_PROVIDER: "msg91", MSG91_AUTH_KEY: "k" }).sms).toBe("fail");
+    expect(status({ ...good, SMS_PROVIDER: "other" }).sms).toBe("warn");
+  });
+
   it("fails the unsafe switches", () => {
     const s = status({ ...good, OTP_DEV_MODE: "1", ALLOW_GATEWAY_SIMULATOR: "1", ALLOW_PRIVATE_WEBHOOKS: "true", JOBS_DISABLED: "1", AI_PROVIDER: "fake", PLATFORM_DOMAIN: "localhost", SESSION_SECRET: "setu-dev-secret-change-me" });
     for (const id of ["otp_dev", "simulator", "private_webhooks", "jobs", "ai", "platform_domain", "session_secret"]) expect(s[id], id).toBe("fail");
