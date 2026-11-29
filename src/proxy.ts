@@ -1,5 +1,5 @@
-import { NextResponse } from "next/server";
-import type { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { requestIdFrom } from "@/lib/request-id";
 import { jwtVerify } from "jose";
 import { crossSiteRefused } from "@/lib/security";
 import { appSecret } from "@/lib/app-secret";
@@ -30,7 +30,7 @@ const protectedPrefixes: Record<string, string> = {
  * 2. Refuses writes to /api from pages on another host (lib/security.ts).
  * 3. Sends signed-out visitors of the role areas to /login.
  */
-export async function proxy(request: NextRequest) {
+async function handle(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const headers = new Headers(request.headers);
   headers.set("x-setu-path", pathname);
@@ -70,6 +70,17 @@ export async function proxy(request: NextRequest) {
   } catch {
     return to("/login");
   }
+}
+
+/** Gives every request an id (x-request-id), keeps one sent by an upstream proxy, and returns it on the response. */
+export async function proxy(incoming: NextRequest) {
+  const id = requestIdFrom(incoming.headers.get("x-request-id"));
+  const headers = new Headers(incoming.headers);
+  headers.set("x-request-id", id);
+  const request = new NextRequest(incoming, { headers });
+  const res = await handle(request);
+  res.headers.set("x-request-id", id);
+  return res;
 }
 
 export const config = {

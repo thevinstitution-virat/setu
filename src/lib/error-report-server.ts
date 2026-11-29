@@ -14,6 +14,7 @@ export type ServerErrorContext = {
   route?: string;
   routeType?: string;
   job?: string;
+  requestId?: string;
 };
 
 export async function reportServerError(error: unknown, ctx: ServerErrorContext): Promise<void> {
@@ -34,6 +35,7 @@ export async function reportServerError(error: unknown, ctx: ServerErrorContext)
       route: ctx.route,
       route_type: ctx.routeType,
       job: ctx.job,
+      request_id: ctx.requestId,
     },
   };
   await sendEvent(dsn, buildEvent(input));

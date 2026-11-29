@@ -89,12 +89,12 @@ function randomHex32(): string {
 
 /** The error's type and message, whatever was thrown. */
 export function describe(error: unknown): { type: string; value: string; stack?: string } {
-  if (error instanceof Error) return { type: error.name || "Error", value: (error.message || "").slice(0, 1000), stack: error.stack };
-  if (typeof error === "string") return { type: "Error", value: error.slice(0, 1000) };
+  if (error instanceof Error) return { type: error.name || "Error", value: scrubText(error.message || "", 1000), stack: error.stack };
+  if (typeof error === "string") return { type: "Error", value: scrubText(error, 1000) };
   try {
-    return { type: "NonError", value: JSON.stringify(error).slice(0, 1000) };
+    return { type: "NonError", value: scrubText(JSON.stringify(error), 1000) };
   } catch {
-    return { type: "NonError", value: String(error).slice(0, 1000) };
+    return { type: "NonError", value: scrubText(String(error), 1000) };
   }
 }
 
@@ -163,4 +163,12 @@ export function tenantOfHost(host: string | undefined, platformDomain: string | 
   const d = platformDomain.toLowerCase();
   if (h === d) return "(platform)";
   return h.endsWith(`.${d}`) ? h.slice(0, -(d.length + 1)) : h;
+}
+
+/** Text safe to log or report: emails and runs of 6+ digits (phones, GSTIN digits, invoice amounts echoed by errors) masked, cut to `max`. */
+export function scrubText(text: string, max = 300): string {
+  return text
+    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "[email]")
+    .replace(/\d{6,}/g, "[num]")
+    .slice(0, max);
 }

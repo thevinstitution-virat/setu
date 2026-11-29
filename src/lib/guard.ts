@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { headers } from "next/headers";
+import { after } from "next/server";
+import { noteIfSlow } from "@/lib/slow-request";
 import { getSession, type SessionPayload } from "@/lib/auth";
 import { getTenant, type CurrentTenant } from "@/lib/tenant";
 import { tenantDb, type TenantDb } from "@/lib/db";
@@ -63,6 +65,22 @@ async function requestPath() {
 }
 
 /**
+ * Slow-request warning for every API route (they all call guard() first): once the response has gone,
+ * a request that took over SLOW_REQUEST_MS leaves one JSON line (id, method, path, business; no query or body).
+ */
+function watchSlow() {
+  const started = Date.now();
+  try {
+    after(async () => {
+      const h = await headers();
+      noteIfSlow(started, { ref: h.get("x-request-id") ?? undefined, method: h.get("x-setu-method"), path: h.get("x-setu-path"), host: h.get("host") });
+    });
+  } catch {
+    // Outside a request (tests, scripts): nothing to watch.
+  }
+}
+
+/**
  * One call at the top of every API route:
  *
  *   const auth = await guard("catalogue.manage");
@@ -76,6 +94,7 @@ async function requestPath() {
  * sessions (still live; read-only ones can't change anything).
  */
 export async function guard(perm?: Permission | Permission[]): Promise<Ok | Fail> {
+  watchSlow();
   const tenant = await getTenant();
   if (!tenant) return fail("Unknown business address", 404);
   const session = await getSession();

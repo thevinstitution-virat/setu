@@ -18,10 +18,30 @@ export async function register() {
  * cookies or bodies, which may hold personal data or session tokens.
  */
 export const onRequestError: Instrumentation.onRequestError = async (err, request, context) => {
-  const [{ sendAlert }, { reportServerError }] = await Promise.all([import("@/lib/alerts"), import("@/lib/error-report-server")]);
-  const message = err instanceof Error ? err.message : String(err);
+  const [{ sendAlert }, { reportServerError }, { errorFields, log }, { scrubText, tenantOfHost }] = await Promise.all([
+    import("@/lib/alerts"),
+    import("@/lib/error-report-server"),
+    import("@/lib/log"),
+    import("@/lib/error-report"),
+  ]);
+  const message = scrubText(err instanceof Error ? err.message : String(err), 160);
   const digest = typeof err === "object" && err !== null && "digest" in err ? String(err.digest) : "";
   const host = request.headers["host"] ?? "";
+  const rid = request.headers["x-request-id"];
+  const requestId = Array.isArray(rid) ? rid[0] : rid;
+  try {
+    log("error", "request error", {
+      ref: requestId,
+      digest: digest || undefined,
+      method: request.method,
+      path: context.routePath,
+      routeType: `${context.routerKind} ${context.routeType}`,
+      business: tenantOfHost(String(host), process.env.PLATFORM_DOMAIN),
+      ...errorFields(err),
+    });
+  } catch {
+    // Logging must never break a request.
+  }
   await reportServerError(err, {
     source: "request",
     method: request.method,
@@ -29,13 +49,15 @@ export const onRequestError: Instrumentation.onRequestError = async (err, reques
     path: request.path,
     route: context.routePath,
     routeType: `${context.routerKind} ${context.routeType}`,
+    requestId,
   });
   await sendAlert(
-    `Server error: ${message.slice(0, 160)}`,
+    `Server error: ${message}`,
     [
       `${request.method} ${String(host)}${request.path}`,
       `${context.routerKind} ${context.routeType} ${context.routePath}`,
       digest && `digest ${digest}`,
+      requestId && `ref ${requestId}`,
     ]
       .filter(Boolean)
       .join("\n")
