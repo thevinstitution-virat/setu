@@ -33,6 +33,11 @@ jobs:
       DEFAULT_TENANT_SLUG: demo
       JOBS_DISABLED: "1"
       NEXT_TELEMETRY_DISABLED: "1"
+      # This project has outgrown Node's default heap: typecheck and build both
+      # die with "JavaScript heap out of memory" at random without this, which
+      # reads as a flaky run. Set for the whole job, not one step: typecheck
+      # OOMed at 2 GB when only the build had it.
+      NODE_OPTIONS: --max-old-space-size=6144
 
     steps:
       # Pinned to commits: a moved tag can't change what runs here.
@@ -61,8 +66,4 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
-        # The build needs more than Node's default heap: it OOMs at random on a
-        # 16 GB runner otherwise, which looks like a flaky failure.
       - run: npm run build
-        env:
-          NODE_OPTIONS: --max-old-space-size=6144
