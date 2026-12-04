@@ -16,5 +16,8 @@ export function localRedirect(path: string, status: 303 | 307 = 307) {
 export function publicTenantUrl(slug: string, domain: string, path: string) {
   const scheme = process.env.PUBLIC_SCHEME || (domain === "localhost" ? "http" : "https");
   const port = process.env.PUBLIC_PORT ? `:${process.env.PUBLIC_PORT}` : "";
-  return `${scheme}://${slug}.${domain}${port}${path}`;
+  // When PLATFORM_DOMAIN is already a subdomain of itself (e.g. deoshree.vpd.ceo with slug deoshree),
+  // avoid producing deoshree.deoshree.vpd.ceo — use the domain directly.
+  const host = domain.startsWith(`${slug}.`) ? domain : `${slug}.${domain}`;
+  return `${scheme}://${host}${port}${path}`;
 }

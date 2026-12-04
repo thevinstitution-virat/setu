@@ -6,6 +6,7 @@ import { hashPassword } from "@/lib/password";
 import { passwordProblem, readResetToken, spendResetToken } from "@/lib/email-auth";
 import { sendEmail } from "@/lib/email";
 import { passwordChangedMail } from "@/lib/email-messages";
+import { finishSignIn } from "@/lib/mfa";
 
 /**
  * POST { token, password } — sets the new password from a reset link, ends
@@ -41,6 +42,11 @@ export async function POST(req: Request) {
   // Telling them is a courtesy: the reset already happened, so a mail failure doesn't undo it.
   const to = (user.emailVerifiedAt && user.email) || c.email;
   if (to) await sendEmail(passwordChangedMail(to, tenant.name)).catch(() => null);
-  // A first password (a login the console made) reads differently from a reset.
-  return NextResponse.json({ ok: true, redirect: user.passwordHash ? "/login?notice=password-reset" : "/login?notice=password-set" });
+  // A password reset: redirect to login (they were signed out for security).
+  // A first password (a login the console made): sign them straight in — no need to log in again.
+  if (user.passwordHash) {
+    return NextResponse.json({ ok: true, redirect: "/login?notice=password-reset" });
+  }
+  const redirect = await finishSignIn(tenant.id, user.id, "password");
+  return NextResponse.json({ ok: true, redirect });
 }
